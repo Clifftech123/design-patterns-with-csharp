@@ -924,7 +924,8 @@ Composite
 
 > Think of a **company organisation chart**. A company has a CEO. Under the CEO are department heads, each leading a department full of employees. Under some departments are even smaller sub-teams. Now imagine you want to know the total salary cost. You can ask a single employee  they tell you their salary. You can ask a whole department  it adds up every person inside it, including nested teams. You can ask the entire company  it rolls up every salary across every level. The same question, asked the same way, whether you are talking to one person or thousands.
 >
-> That is the Composite. Individual items and groups of items share the same interface. The caller never needs to know which one they are dealing with.
+> That is the Composite. Individual items and 
+groups of items share the same interface. The caller never needs to know which one they are dealing with.
 
 ### Problems it solves
 
@@ -1608,4 +1609,1297 @@ Building: Bob has entered.
 - When you need **access control** — only letting certain callers through to the real object
 - When you want to **add behaviour** such as logging, caching, or validation without changing the real object
 - When the real object is **expensive to create** and you want to delay or guard that creation until it is truly needed
+
+---
+
+Behavioral Design Patterns
+===========================
+
+Simply put:
+
+> Behavioral patterns are all about **how objects communicate and share responsibility**. They focus on the assignment of responsibilities between objects, and how objects cooperate to get a job done.
+
+Wikipedia describes them as:
+
+> *"In software engineering, behavioral design patterns are design patterns that identify common communication patterns among objects. By doing so, these patterns increase flexibility in carrying out this communication."*
+>
+> **Source:** [Wikipedia - Behavioral pattern](https://en.wikipedia.org/wiki/Behavioral_pattern)
+
+- They describe **how objects interact and distribute responsibility**, not just how they are structured.
+- They focus on **communication between objects** — who talks to whom, and how much each side knows about the other.
+
+There are **11 behavioral design patterns**:
+
+1. **Chain of Responsibility**: Passes a request along a chain of handlers, letting each one decide to handle it or pass it on.
+2. **Command**: Encapsulates a request as an object, letting you parameterize clients, queue actions, and support undo.
+3. **Interpreter**: Given a language, defines a representation for its grammar along with an interpreter that evaluates sentences in it.
+4. **Iterator**: Provides a way to access the elements of a collection sequentially without exposing how it's built underneath.
+5. **Mediator**: Defines an object that encapsulates how a set of objects interact, so they don't refer to each other directly.
+6. **Memento**: Captures an object's internal state so it can be restored later, without breaking encapsulation.
+7. **Observer**: Defines a one-to-many dependency so that when one object changes state, everything depending on it is notified automatically.
+8. **State**: Lets an object change its behaviour when its internal state changes, as if it had changed its class.
+9. **Strategy**: Defines a family of interchangeable algorithms and lets the client pick which one to use at runtime.
+10. **Template Method**: Defines the skeleton of an algorithm in a method, leaving some steps for subclasses to fill in.
+11. **Visitor**: Lets you define a new operation without changing the classes of the elements it operates on.
+
+* [Chain of Responsibility](#chain-of-responsibility)
+* [Command](#command)
+* [Interpreter](#interpreter)
+* [Iterator](#iterator)
+* [Mediator](#mediator)
+* [Memento](#memento)
+* [Observer](#observer)
+* [State](#state)
+* [Strategy](#strategy)
+* [Template Method](#template-method)
+* [Visitor](#visitor)
+
+
+Chain of Responsibility
+-------------------
+
+### Real World Example
+
+> Think of an **expense approval process at a company**. An employee submits a request to their director. If the amount is small enough, the director approves it and that's the end of it. If it's too large for the director to sign off on, it goes up to the vice president. If it's still too large, it goes up to the chief executive. Each person in the chain only needs to know two things: what they're allowed to approve, and who to hand it to if they can't. The employee never needs to know who ends up approving it.
+>
+> That is the Chain of Responsibility. A request travels along a chain of handlers until one of them deals with it, and each handler only cares about its own link in that chain.
+
+### Problems it solves
+
+- **What if the sender had to know exactly who should handle the request?** That would tie the sender to a specific handler and break the moment the approval structure changed. The chain lets the sender submit the request without knowing who will end up handling it.
+- **What if one handler could only ever approve or reject, with no fallback?** Requests that fell outside its authority would simply fail. The chain lets a handler pass what it cannot deal with further along.
+- **What if you needed to change the approval structure?** Rewiring which handler comes after which is enough. Neither the sender nor the other handlers need to change.
+
+### In Simple Terms
+
+> Pass a request along a chain of handlers. Each handler decides whether to deal with it or hand it off to the next one in line.
+
+### Wikipedia describes it as:
+
+> *"In object-oriented design, the chain-of-responsibility pattern is a behavioral design pattern consisting of a source of command objects and a series of processing objects. Each processing object contains logic that defines the types of command objects that it can handle; the rest are passed to the next processing object in the chain."*
+>
+> **Source:** [Wikipedia - Chain-of-responsibility pattern](https://en.wikipedia.org/wiki/Chain-of-responsibility_pattern)
+
+### Programming Example
+
+Each `Approver` knows its own approval limit and holds a reference to the next approver in the chain. The `ExpenseRequest` is passed along until someone can approve it, or nobody can.
+
+```csharp
+// The request that travels along the chain
+public class ExpenseRequest
+{
+    public string Description { get; }
+    public decimal Amount     { get; }
+
+    public ExpenseRequest(string description, decimal amount)
+    {
+        Description = description;
+        Amount      = amount;
+    }
+}
+```
+
+```csharp
+// The handler, every link in the chain implements this
+public abstract class Approver
+{
+    private Approver? _next;
+
+    public void SetNext(Approver next) => _next = next;
+
+    public void Approve(ExpenseRequest request)
+    {
+        if (CanApprove(request))
+        {
+            Console.WriteLine($"{GetType().Name}: Approved '{request.Description}' (${request.Amount}).");
+        }
+        else if (_next is not null)
+        {
+            Console.WriteLine($"{GetType().Name}: Can't approve '{request.Description}' (${request.Amount}). Passing it up.");
+            _next.Approve(request);
+        }
+        else
+        {
+            Console.WriteLine($"{GetType().Name}: No one left to approve '{request.Description}' (${request.Amount}). Request denied.");
+        }
+    }
+
+    protected abstract bool CanApprove(ExpenseRequest request);
+}
+```
+
+```csharp
+// Concrete handlers, each with its own approval limit
+public class Director : Approver
+{
+    protected override bool CanApprove(ExpenseRequest request) => request.Amount <= 1000;
+}
+
+public class VicePresident : Approver
+{
+    protected override bool CanApprove(ExpenseRequest request) => request.Amount <= 20000;
+}
+
+public class Chief : Approver
+{
+    protected override bool CanApprove(ExpenseRequest request) => request.Amount <= 50000;
+}
+```
+
+Now let's see it in action:
+
+```csharp
+Approver directorApprover = new Director();
+Approver vpApprover       = new VicePresident();
+Approver ceoApprover      = new Chief();
+
+directorApprover.SetNext(vpApprover);
+vpApprover.SetNext(ceoApprover);
+
+directorApprover.Approve(new ExpenseRequest("Laptop", 800));
+Console.WriteLine();
+directorApprover.Approve(new ExpenseRequest("Team offsite", 12000));
+Console.WriteLine();
+directorApprover.Approve(new ExpenseRequest("New office lease", 90000));
+```
+
+**Output:**
+```
+Director: Approved 'Laptop' ($800).
+
+Director: Can't approve 'Team offsite' ($12000). Passing it up.
+VicePresident: Approved 'Team offsite' ($12000).
+
+Director: Can't approve 'New office lease' ($90000). Passing it up.
+VicePresident: Can't approve 'New office lease' ($90000). Passing it up.
+Chief: No one left to approve 'New office lease' ($90000). Request denied.
+```
+
+> The employee only ever talked to the director. Whether the director, the vice president, or the chief ended up approving it, was decided by the chain itself, not the employee.
+
+### When to use it
+
+- When more than one object might handle a request, and **the handler isn't known in advance**
+- When you want to issue a request **without specifying the receiver explicitly**
+- When the set of handlers, and their order, **should be configurable** rather than hard-coded
+
+
+Command
+-------------------
+
+### Real World Example
+
+> Think of a **universal remote control**. Every button is programmed to do one specific thing: turn a light on, turn a light off, and so on. When you press a button, the remote does not know or care how the light actually works internally. It just triggers the action that button was set up to perform. And because each button's action is a self-contained thing, the remote can also press it in reverse, undoing what it just did.
+>
+> That is the Command pattern. A request — "turn the light on" — is wrapped up as its own object. The thing that triggers it does not need to know anything about how it is carried out.
+
+### Problems it solves
+
+- **What if the button had to know exactly how the light worked?** Every button would need to be rewritten if the light's internals changed. Wrapping the action as a command means the remote never touches those details.
+- **What if you wanted to undo the last action?** Without a command object there is nothing to reverse, only a completed side effect. Wrapping the action gives you something you can also unwind.
+- **What if you wanted to queue actions, log them, or trigger them later?** A plain method call happens immediately and leaves nothing behind. A command is an object, so it can be stored, queued, and replayed.
+
+### In Simple Terms
+
+> Wrap a request up as an object, so the thing that triggers it does not need to know how it is carried out, and the action itself can be queued, logged, or undone.
+
+### Wikipedia describes it as:
+
+> *"The command pattern is a behavioral design pattern in which an object is used to encapsulate all information needed to perform an action or trigger an event at a later time."*
+>
+> **Source:** [Wikipedia - Command pattern](https://en.wikipedia.org/wiki/Command_pattern)
+
+### Programming Example
+
+The `RemoteControl` is the invoker — it only knows about `ICommand`. `LightOnCommand` and `LightOffCommand` are the concrete commands, each wrapping the `Light` receiver and the action to perform on it.
+
+```csharp
+// The command interface, every action implements this
+public interface ICommand
+{
+    void Execute();
+    void Undo();
+}
+```
+
+```csharp
+// The receiver, the object that actually does the work
+public class Light
+{
+    private readonly string _room;
+
+    public Light(string room) => _room = room;
+
+    public void On()  => Console.WriteLine($"{_room} light: turned on.");
+    public void Off() => Console.WriteLine($"{_room} light: turned off.");
+}
+```
+
+```csharp
+// Concrete commands, each wraps a receiver and an action
+public class LightOnCommand : ICommand
+{
+    private readonly Light _light;
+
+    public LightOnCommand(Light light) => _light = light;
+
+    public void Execute() => _light.On();
+    public void Undo()    => _light.Off();
+}
+
+public class LightOffCommand : ICommand
+{
+    private readonly Light _light;
+
+    public LightOffCommand(Light light) => _light = light;
+
+    public void Execute() => _light.Off();
+    public void Undo()    => _light.On();
+}
+```
+
+```csharp
+// The invoker, it holds a command and triggers it without knowing what it does
+public class RemoteControl
+{
+    private ICommand? _command;
+
+    public void SetCommand(ICommand command) => _command = command;
+
+    public void PressButton() => _command?.Execute();
+    public void PressUndo()   => _command?.Undo();
+}
+```
+
+Now let's see it in action:
+
+```csharp
+var livingRoomLight = new Light("Living Room");
+var remote          = new RemoteControl();
+
+remote.SetCommand(new LightOnCommand(livingRoomLight));
+remote.PressButton();
+
+remote.SetCommand(new LightOffCommand(livingRoomLight));
+remote.PressButton();
+
+Console.WriteLine();
+Console.WriteLine("Undoing last action...");
+remote.PressUndo();
+```
+
+**Output:**
+```
+Living Room light: turned on.
+Living Room light: turned off.
+
+Undoing last action...
+Living Room light: turned on.
+```
+
+> The remote never called `_light.On()` or `_light.Off()` directly. It called `Execute()` and `Undo()` on whatever command it was holding. That is the Command pattern — the request itself became an object.
+
+### When to use it
+
+- When you want to **parameterize objects with an action** to perform, rather than hard-coding it
+- When you need to **queue, log, or support undo** for requests
+- When you want to **decouple the object that invokes an action** from the object that knows how to perform it
+
+
+Interpreter
+-------------------
+
+### Real World Example
+
+> Think of a **basic calculator reading an expression like `(5 + 3) - 2`**. Nobody hardcodes a single method that handles every possible expression. Instead, the expression is broken down into small pieces: numbers, an addition, a subtraction, each of which knows how to evaluate itself and combine with the others. `(5 + 3) - 2` becomes a subtraction of two things: the number 2, and the result of adding 5 and 3. Each piece only needs to know how to interpret itself.
+>
+> That is the Interpreter pattern. A grammar is represented as a tree of small objects, and each one knows how to evaluate its own little piece of it.
+
+### Problems it solves
+
+- **What if you tried to evaluate an entire expression in one big method?** It would grow unmanageable the moment the grammar got more complex. Breaking the grammar into small classes, one per rule, keeps each piece simple.
+- **What if the grammar needed to grow?** Adding a new operation, like multiplication, is just a new class. The existing pieces do not need to change.
+- **What if the same expression needed to be evaluated more than once, or in different contexts?** Because each piece is just an object, the same tree can be interpreted again without rebuilding it.
+
+### In Simple Terms
+
+> Represent a grammar as a tree of small objects, where each object knows how to interpret its own piece of the expression.
+
+### Wikipedia describes it as:
+
+> *"In computer programming, the interpreter pattern is a design pattern that specifies how to evaluate sentences in a language. The basic idea is to have a class for each symbol (terminal or nonterminal) in a specialized computer language."*
+>
+> **Source:** [Wikipedia - Interpreter pattern](https://en.wikipedia.org/wiki/Interpreter_pattern)
+
+### Programming Example
+
+`Number` is the terminal expression, a plain value. `Add` and `Subtract` are non-terminal expressions, each combining two other expressions. Every node, terminal or not, knows how to `Interpret()` itself.
+
+```csharp
+// The abstract expression, every node in the grammar implements this
+public abstract class Expression
+{
+    public abstract int Interpret();
+}
+```
+
+```csharp
+// A terminal expression, a plain number that needs no further interpretation
+public class Number : Expression
+{
+    private readonly int _value;
+
+    public Number(int value) => _value = value;
+
+    public override int Interpret() => _value;
+}
+```
+
+```csharp
+// Non-terminal expressions, each combines other expressions
+public class Add : Expression
+{
+    private readonly Expression _left;
+    private readonly Expression _right;
+
+    public Add(Expression left, Expression right)
+    {
+        _left  = left;
+        _right = right;
+    }
+
+    public override int Interpret() => _left.Interpret() + _right.Interpret();
+}
+
+public class Subtract : Expression
+{
+    private readonly Expression _left;
+    private readonly Expression _right;
+
+    public Subtract(Expression left, Expression right)
+    {
+        _left  = left;
+        _right = right;
+    }
+
+    public override int Interpret() => _left.Interpret() - _right.Interpret();
+}
+```
+
+Now let's see it in action:
+
+```csharp
+// (5 plus 3) minus 2
+Expression expression = new Subtract(
+    new Add(new Number(5), new Number(3)),
+    new Number(2)
+);
+
+Console.WriteLine($"Result: {expression.Interpret()}");
+
+// (10 minus 4) plus (2 plus 2)
+Expression another = new Add(
+    new Subtract(new Number(10), new Number(4)),
+    new Add(new Number(2), new Number(2))
+);
+
+Console.WriteLine($"Result: {another.Interpret()}");
+```
+
+**Output:**
+```
+Result: 6
+Result: 10
+```
+
+> Nothing ever evaluated the whole expression at once. `Subtract` asked its own `_left` and `_right` to interpret themselves, and those asked their own children, all the way down to plain numbers. That is the Interpreter pattern — the grammar interprets itself, one small piece at a time.
+
+### When to use it
+
+- When you have a **simple language or grammar** to evaluate, and representing it as a tree of expressions keeps it manageable
+- When the grammar is **relatively stable** — adding new rules means adding new classes, not rewriting existing ones
+- When you would rather have **many small, focused classes** than one large method trying to parse and evaluate everything at once
+
+
+Iterator
+-------------------
+
+### Real World Example
+
+> Think of a **bookshelf**. You want to go through it one book at a time, from left to right, without needing to know whether the books are held in an array, a stack of piles, or something else entirely. All you need is a way to ask "what's next?" and to know when you've reached the end. How the shelf actually stores its books internally is none of your concern.
+>
+> That is the Iterator pattern. It gives you a consistent way to step through a collection, one element at a time, without exposing how that collection is built underneath.
+
+### Problems it solves
+
+- **What if the client had to know how the collection was stored internally to loop over it?** Any change to that internal structure would break every piece of code that loops over it. The iterator hides that structure behind a simple "get next" interface.
+- **What if you needed more than one traversal in progress at the same time?** A single shared position would not work. Each iterator keeps its own position, so multiple traversals can happen independently.
+- **What if you wanted to loop over the collection using the language's own `foreach`?** Implementing the iterator interface the language expects means your custom collection gets that support for free.
+
+### In Simple Terms
+
+> Give a collection a way to be walked through, one element at a time, without exposing how it's actually built underneath.
+
+### Wikipedia describes it as:
+
+> *"In object-oriented programming, the iterator pattern is a design pattern in which an iterator is used to traverse a container and access the container's elements."*
+>
+> **Source:** [Wikipedia - Iterator pattern](https://en.wikipedia.org/wiki/Iterator_pattern)
+
+### Programming Example
+
+`Bookshelf` is the aggregate — it exposes an `IEnumerator<string>` without revealing that it stores books in a `List<string>` internally. `BookshelfIterator` is the iterator that walks through them one at a time.
+
+```csharp
+// The aggregate, exposes an iterator without revealing how books are stored
+public class Bookshelf : IEnumerable<string>
+{
+    private readonly List<string> _books = new();
+
+    public void Add(string title) => _books.Add(title);
+
+    public IEnumerator<string> GetEnumerator() => new BookshelfIterator(_books);
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+}
+```
+
+```csharp
+// The iterator, walks the collection one book at a time
+public class BookshelfIterator : IEnumerator<string>
+{
+    private readonly List<string> _books;
+    private int _position = -1;
+
+    public BookshelfIterator(List<string> books) => _books = books;
+
+    public string Current => _books[_position];
+
+    object IEnumerator.Current => Current;
+
+    public bool MoveNext()
+    {
+        _position++;
+        return _position < _books.Count;
+    }
+
+    public void Reset() => _position = -1;
+
+    public void Dispose() { }
+}
+```
+
+Now let's see it in action:
+
+```csharp
+var bookshelf = new Bookshelf();
+bookshelf.Add("Clean Code");
+bookshelf.Add("The Pragmatic Programmer");
+bookshelf.Add("Design Patterns");
+
+foreach (var book in bookshelf)
+{
+    Console.WriteLine($"On the shelf: {book}");
+}
+```
+
+**Output:**
+```
+On the shelf: Clean Code
+On the shelf: The Pragmatic Programmer
+On the shelf: Design Patterns
+```
+
+> The `foreach` loop never touched the `List<string>` inside `Bookshelf` directly. It called `MoveNext()` and `Current` on the `BookshelfIterator`, one step at a time. That is the Iterator pattern — the traversal logic lives outside the collection itself.
+
+### When to use it
+
+- When you want to **traverse a collection without exposing its internal structure**
+- When you need to support **multiple simultaneous traversals** over the same collection
+- When you want your custom collection to work with the language's **built-in iteration syntax**, like `foreach`
+
+
+Mediator
+-------------------
+
+### Real World Example
+
+> Think of an **air traffic control tower**. Planes do not radio each other directly to negotiate who lands first. That would be chaos, dozens of pilots all trying to coordinate with each other at once. Instead, every plane talks only to the tower. The tower knows the state of the runway and tells each plane what to do. The planes never need to know how many other planes are around, or what they're doing.
+>
+> That is the Mediator pattern. Instead of objects talking to each other directly, they all talk to one central object that coordinates them.
+
+### Problems it solves
+
+- **What if every aircraft had to communicate directly with every other aircraft?** The number of connections would explode as more aircraft joined, and each one would need to know about all the others. The mediator means each aircraft only needs to know about the tower.
+- **What if the coordination logic was scattered across every object involved?** Changing how landings get prioritised would mean touching every aircraft. With a mediator, that logic lives in one place.
+- **What if you wanted to add a new aircraft to the system?** It only needs to know how to talk to the tower. It does not need to be introduced to every other aircraft already in the sky.
+
+### In Simple Terms
+
+> Instead of letting objects talk to each other directly, route all communication through one central object that knows how to coordinate them.
+
+### Wikipedia describes it as:
+
+> *"In software engineering, the mediator pattern defines an object that encapsulates how a set of objects interact. This pattern is considered to be a behavioral pattern due to the way it can alter the program's running behavior."*
+>
+> **Source:** [Wikipedia - Mediator pattern](https://en.wikipedia.org/wiki/Mediator_pattern)
+
+### Programming Example
+
+`ControlTower` is the mediator — it is the only thing an `Aircraft` ever talks to. It decides whether a plane can land based on the state it holds, and no aircraft ever contacts another aircraft directly.
+
+```csharp
+// The mediator interface
+public interface IControlTower
+{
+    void RequestLanding(Aircraft requester);
+}
+```
+
+```csharp
+// The concrete mediator, coordinates all the aircraft instead of letting them talk to each other
+public class ControlTower : IControlTower
+{
+    private readonly List<Aircraft> _aircraft = new();
+    private bool _runwayFree = true;
+
+    public void Register(Aircraft aircraft) => _aircraft.Add(aircraft);
+
+    public void RequestLanding(Aircraft requester)
+    {
+        if (_runwayFree)
+        {
+            _runwayFree = false;
+            Console.WriteLine($"Tower: Runway clear. {requester.Name}, you are cleared to land.");
+        }
+        else
+        {
+            Console.WriteLine($"Tower: Runway occupied. {requester.Name}, please hold your position.");
+        }
+    }
+}
+```
+
+```csharp
+// The colleague, only ever talks to the mediator, never to other aircraft directly
+public class Aircraft
+{
+    public string Name { get; }
+
+    private readonly IControlTower _tower;
+
+    public Aircraft(string name, IControlTower tower)
+    {
+        Name   = name;
+        _tower = tower;
+    }
+
+    public void RequestLanding()
+    {
+        Console.WriteLine($"{Name}: Requesting permission to land.");
+        _tower.RequestLanding(this);
+    }
+}
+```
+
+Now let's see it in action:
+
+```csharp
+var tower = new ControlTower();
+
+var flight101 = new Aircraft("Flight 101", tower);
+var flight202 = new Aircraft("Flight 202", tower);
+
+tower.Register(flight101);
+tower.Register(flight202);
+
+flight101.RequestLanding();
+flight202.RequestLanding();
+```
+
+**Output:**
+```
+Flight 101: Requesting permission to land.
+Tower: Runway clear. Flight 101, you are cleared to land.
+Flight 202: Requesting permission to land.
+Tower: Runway occupied. Flight 202, please hold your position.
+```
+
+> Flight 101 and Flight 202 never spoke to each other. Neither one even knows the other exists. Both only ever talked to the tower, and the tower decided what happened next. That is the Mediator pattern.
+
+### When to use it
+
+- When a group of objects **communicate in complex, tangled ways**, and you want to centralise that communication
+- When you want to **reuse objects independently**, without them being locked together by direct references to each other
+- When the way objects interact **changes often**, and you'd rather change it in one place than in every object involved
+
+
+Memento
+-------------------
+
+### Real World Example
+
+> Think of the **undo history in a text editor**. Every so often, the editor quietly takes a snapshot of what the document looks like. It does not ask the document to expose its internals to do this — it just captures a copy of the content at that moment. When you press undo, the editor hands that snapshot back, and the document restores itself to exactly how it was. The history keeps a pile of these snapshots, but it never looks inside them or changes them. It only stores them and hands them back.
+>
+> That is the Memento pattern. It lets you capture and restore an object's state without exposing how that state is structured internally.
+
+### Problems it solves
+
+- **What if undo required exposing every private field of the document?** That would break encapsulation, and any change to the document's internals would ripple out to whatever handles undo. The memento hides that structure inside an object only the document itself knows how to read.
+- **What if the history needed to inspect or modify old snapshots?** It shouldn't be able to. The caretaker only stores and returns mementos, it never reads or changes what's inside them.
+- **What if you needed several restore points, not just one?** Because each memento is just an object, they can be stacked, listed, or discarded, giving you as many restore points as you want to keep.
+
+### In Simple Terms
+
+> Capture an object's state in a snapshot you can restore later, without exposing how that state is put together internally.
+
+### Wikipedia describes it as:
+
+> *"The memento pattern is a software design pattern that provides the ability to restore an object to its previous state (undo via rollback)."*
+>
+> **Source:** [Wikipedia - Memento pattern](https://en.wikipedia.org/wiki/Memento_pattern)
+
+### Programming Example
+
+`TextEditor` is the originator — it creates `EditorMemento` snapshots of itself and can restore from one. `History` is the caretaker — it stores mementos on a stack without ever looking inside them.
+
+```csharp
+// The memento, an immutable snapshot of the editor's state
+public class EditorMemento
+{
+    public string Content { get; }
+
+    public EditorMemento(string content) => Content = content;
+}
+```
+
+```csharp
+// The originator, creates and restores from mementos of its own state
+public class TextEditor
+{
+    public string Content { get; private set; } = string.Empty;
+
+    public void Write(string text) => Content += text;
+
+    public EditorMemento Save() => new(Content);
+
+    public void Restore(EditorMemento memento) => Content = memento.Content;
+}
+```
+
+```csharp
+// The caretaker, stores mementos without ever looking inside them
+public class History
+{
+    private readonly Stack<EditorMemento> _snapshots = new();
+
+    public void Save(EditorMemento memento) => _snapshots.Push(memento);
+
+    public EditorMemento Undo() => _snapshots.Pop();
+}
+```
+
+Now let's see it in action:
+
+```csharp
+var editor  = new TextEditor();
+var history = new History();
+
+editor.Write("Hello");
+history.Save(editor.Save());
+
+editor.Write(", world");
+history.Save(editor.Save());
+
+editor.Write("!!!");
+Console.WriteLine($"Current: {editor.Content}");
+
+editor.Restore(history.Undo());
+Console.WriteLine($"After undo: {editor.Content}");
+
+editor.Restore(history.Undo());
+Console.WriteLine($"After undo: {editor.Content}");
+```
+
+**Output:**
+```
+Current: Hello, world!!!
+After undo: Hello, world
+After undo: Hello
+```
+
+> `History` never read or changed the text inside a snapshot. It just pushed mementos on and popped them off. Only `TextEditor` knew what to do with the content inside one. That is the Memento pattern.
+
+### When to use it
+
+- When you need **undo/redo functionality** and want to capture state without exposing an object's internals
+- When taking a snapshot directly **would break encapsulation** by exposing private fields
+- When you want the object that **stores history to stay dumb** — holding snapshots without knowing or caring what's inside them
+
+
+Observer
+-------------------
+
+### Real World Example
+
+> Think of **subscribing to a YouTube channel**. You don't sit there refreshing the page, checking if a new video has been uploaded. You subscribe once, and the moment the channel uploads something, you get notified automatically. The channel doesn't know or care what each subscriber does with that notification. It just knows it has a list of subscribers, and when something changes, it tells all of them.
+>
+> That is the Observer pattern. One object holds a list of dependents, and whenever its state changes, it notifies every one of them automatically.
+
+### Problems it solves
+
+- **What if every subscriber had to keep checking the channel for updates?** That would waste effort and add delay. The channel notifying its subscribers directly means they find out the moment it happens.
+- **What if the channel had to know exactly what each subscriber wanted to do with a new video?** It shouldn't need to. The channel only calls `Notify()`, each subscriber decides for itself what that means.
+- **What if you wanted to add or remove subscribers at runtime?** The channel doesn't need to change. It just keeps a list, and subscribing or unsubscribing only ever affects that list.
+
+### In Simple Terms
+
+> One object keeps a list of dependents and automatically notifies all of them whenever its own state changes.
+
+### Wikipedia describes it as:
+
+> *"The observer pattern is a software design pattern in which an object, named the subject, maintains a list of its dependents, called observers, and notifies them automatically of any state changes, usually by calling one of their methods."*
+>
+> **Source:** [Wikipedia - Observer pattern](https://en.wikipedia.org/wiki/Observer_pattern)
+
+### Programming Example
+
+`YouTubeChannel` is the subject — it keeps a list of `ISubscriber`s and notifies all of them whenever a video is uploaded. `Subscriber` is the concrete observer, deciding for itself what to do with that notification.
+
+```csharp
+// The observer interface, every subscriber implements this
+public interface ISubscriber
+{
+    void Notify(string channelName, string videoTitle);
+}
+```
+
+```csharp
+// The concrete observer
+public class Subscriber : ISubscriber
+{
+    private readonly string _name;
+
+    public Subscriber(string name) => _name = name;
+
+    public void Notify(string channelName, string videoTitle)
+    {
+        Console.WriteLine($"{_name}: {channelName} just uploaded '{videoTitle}'!");
+    }
+}
+```
+
+```csharp
+// The subject, keeps track of its subscribers and notifies them of changes
+public class YouTubeChannel
+{
+    private readonly string _name;
+    private readonly List<ISubscriber> _subscribers = new();
+
+    public YouTubeChannel(string name) => _name = name;
+
+    public void Subscribe(ISubscriber subscriber)   => _subscribers.Add(subscriber);
+    public void Unsubscribe(ISubscriber subscriber) => _subscribers.Remove(subscriber);
+
+    public void UploadVideo(string title)
+    {
+        Console.WriteLine($"{_name}: Uploaded '{title}'.");
+
+        foreach (var subscriber in _subscribers)
+        {
+            subscriber.Notify(_name, title);
+        }
+    }
+}
+```
+
+Now let's see it in action:
+
+```csharp
+var channel = new YouTubeChannel("Code With Isaiah");
+
+var alice = new Subscriber("Alice");
+var bob   = new Subscriber("Bob");
+
+channel.Subscribe(alice);
+channel.Subscribe(bob);
+
+channel.UploadVideo("Design Patterns Explained");
+
+channel.Unsubscribe(bob);
+channel.UploadVideo("Understanding the Observer Pattern");
+```
+
+**Output:**
+```
+Code With Isaiah: Uploaded 'Design Patterns Explained'.
+Alice: Code With Isaiah just uploaded 'Design Patterns Explained'!
+Bob: Code With Isaiah just uploaded 'Design Patterns Explained'!
+Code With Isaiah: Uploaded 'Understanding the Observer Pattern'.
+Alice: Code With Isaiah just uploaded 'Understanding the Observer Pattern'!
+```
+
+> Once Bob unsubscribed, he stopped hearing about new uploads entirely. The channel never singled him out, it just no longer had him on the list it notifies. That is the Observer pattern.
+
+### When to use it
+
+- When a change to **one object should automatically update an unknown number of others**
+- When you want objects to **stay loosely coupled** — the subject only knows about an observer interface, never concrete details
+- When the number of dependents **can grow or shrink at runtime**, such as subscribing and unsubscribing
+
+
+State
+-------------------
+
+### Real World Example
+
+> Think of an **online order moving through its lifecycle**: pending, then shipped, then delivered. What "moving to the next step" actually means is different at every stage. From pending it means handing the package to a courier. From shipped it means marking it as received. From delivered, there is nowhere left to go. Rather than one giant method full of `if` checks for every possible stage, each stage can just know what comes after it.
+>
+> That is the State pattern. The object's behaviour changes based on its current state, and each state knows how to transition to the next one.
+
+### Problems it solves
+
+- **What if one method had to handle every stage with a long chain of conditionals?** It would grow harder to follow every time a new stage was added. Giving each stage its own class keeps the logic for that stage self-contained.
+- **What if adding a new stage meant editing that same giant method?** It's easy to introduce a bug in an unrelated stage while doing so. A new state is just a new class, dropped in alongside the others.
+- **What if the object needed to behave completely differently depending on where it was in its lifecycle?** Delegating to the current state object means the context doesn't need to know the details, it just asks the current state what to do.
+
+### In Simple Terms
+
+> Let an object change its behaviour by changing which state object it's currently holding, so the object appears to change how it acts as its state changes.
+
+### Wikipedia describes it as:
+
+> *"The state pattern is a behavioral software design pattern that allows an object to alter its behavior when its internal state changes. This pattern is close to the concept of finite-state machines."*
+>
+> **Source:** [Wikipedia - State pattern](https://en.wikipedia.org/wiki/State_pattern)
+
+### Programming Example
+
+`Order` is the context — it holds whatever `IOrderState` it's currently in and delegates to it. Each concrete state, `PendingState`, `ShippedState`, `DeliveredState`, knows what the next state should be.
+
+```csharp
+// The state interface, every state implements this
+public interface IOrderState
+{
+    void Next(Order order);
+    string Name { get; }
+}
+```
+
+```csharp
+// The context, delegates behaviour to whatever state it currently holds
+public class Order
+{
+    public IOrderState State { get; set; } = new PendingState();
+
+    public void Next()
+    {
+        Console.WriteLine($"Order is currently: {State.Name}");
+        State.Next(this);
+    }
+}
+```
+
+```csharp
+// Concrete states, each knows what comes after it
+public class PendingState : IOrderState
+{
+    public string Name => "Pending";
+
+    public void Next(Order order) => order.State = new ShippedState();
+}
+
+public class ShippedState : IOrderState
+{
+    public string Name => "Shipped";
+
+    public void Next(Order order) => order.State = new DeliveredState();
+}
+
+public class DeliveredState : IOrderState
+{
+    public string Name => "Delivered";
+
+    public void Next(Order order)
+    {
+        Console.WriteLine("Order has already been delivered. Nothing left to do.");
+    }
+}
+```
+
+Now let's see it in action:
+
+```csharp
+var order = new Order();
+
+order.Next();
+order.Next();
+order.Next();
+order.Next();
+```
+
+**Output:**
+```
+Order is currently: Pending
+Order is currently: Shipped
+Order is currently: Delivered
+Order has already been delivered. Nothing left to do.
+```
+
+> `Order` never checked "if pending, do this, if shipped, do that." It just asked its current state what to do next, and the state itself decided what came after. That is the State pattern.
+
+### When to use it
+
+- When an object's **behaviour depends on its state**, and it must change that behaviour at runtime as the state changes
+- When you have **large conditional blocks** that branch on the object's current state or type
+- When transitions between states **should be explicit and self-contained**, rather than scattered across one big method
+
+
+Strategy
+-------------------
+
+### Real World Example
+
+> Think of **checking out of an online store**. You can pay by credit card, or you can pay through PayPal. The shopping cart doesn't care which one you pick. It just knows the total, hands it to whichever payment method you chose, and lets that method handle the details of actually charging you. Swap the payment method, and the cart's own code never changes.
+>
+> That is the Strategy pattern. An algorithm, in this case "how to pay", is pulled out into its own interchangeable object, and the client just picks which one to use.
+
+### Problems it solves
+
+- **What if the cart had a big `if/else` for every payment method?** Adding a new one would mean editing that method every time. Pulling each payment method out into its own class means the cart never needs to change.
+- **What if you wanted to swap the algorithm at runtime?** A hardcoded method can't be swapped. A strategy object can simply be replaced with another one that implements the same interface.
+- **What if two different payment methods needed to share a common interface but nothing else?** Each one implements the strategy interface, but its internal details, a card number here, an email there, stay private to it.
+
+### In Simple Terms
+
+> Pull an algorithm out into its own interchangeable object, so the class using it doesn't need to know or care which specific version is running.
+
+### Wikipedia describes it as:
+
+> *"The strategy pattern is a behavioral software design pattern that enables selecting an algorithm at runtime."*
+>
+> **Source:** [Wikipedia - Strategy pattern](https://en.wikipedia.org/wiki/Strategy_pattern)
+
+### Programming Example
+
+`ShoppingCart` is the context — it holds an `IPaymentStrategy` and delegates the actual payment to it. `CreditCardPayment` and `PayPalPayment` are concrete strategies, each a different way to pay.
+
+```csharp
+// The strategy interface, every payment method implements this
+public interface IPaymentStrategy
+{
+    void Pay(decimal amount);
+}
+```
+
+```csharp
+// Concrete strategies, each a different way to pay
+public class CreditCardPayment : IPaymentStrategy
+{
+    private readonly string _cardNumber;
+
+    public CreditCardPayment(string cardNumber) => _cardNumber = cardNumber;
+
+    public void Pay(decimal amount)
+    {
+        Console.WriteLine($"Charged ${amount} to credit card ending in {_cardNumber[^4..]}.");
+    }
+}
+
+public class PayPalPayment : IPaymentStrategy
+{
+    private readonly string _email;
+
+    public PayPalPayment(string email) => _email = email;
+
+    public void Pay(decimal amount)
+    {
+        Console.WriteLine($"Charged ${amount} via PayPal account {_email}.");
+    }
+}
+```
+
+```csharp
+// The context, holds a strategy and delegates the actual payment work to it
+public class ShoppingCart
+{
+    private readonly decimal _total;
+    private IPaymentStrategy? _paymentMethod;
+
+    public ShoppingCart(decimal total) => _total = total;
+
+    public void SetPaymentMethod(IPaymentStrategy method) => _paymentMethod = method;
+
+    public void Checkout()
+    {
+        if (_paymentMethod is null)
+        {
+            Console.WriteLine("No payment method selected.");
+            return;
+        }
+
+        _paymentMethod.Pay(_total);
+    }
+}
+```
+
+Now let's see it in action:
+
+```csharp
+var cart = new ShoppingCart(59.99m);
+
+cart.SetPaymentMethod(new CreditCardPayment("4111 1111 1111 1111"));
+cart.Checkout();
+
+cart.SetPaymentMethod(new PayPalPayment("isaiah@example.com"));
+cart.Checkout();
+```
+
+**Output:**
+```
+Charged $59.99 to credit card ending in 1111.
+Charged $59.99 via PayPal account isaiah@example.com.
+```
+
+> `ShoppingCart` never knew how a payment actually got processed. It just called `Pay()` on whatever strategy it was holding at the time. That is the Strategy pattern — the algorithm is swapped out, the class using it stays exactly the same.
+
+### When to use it
+
+- When you have **several variants of an algorithm**, and want to switch between them at runtime
+- When you want to **avoid a class full of conditionals** that pick behaviour based on a type or flag
+- When related classes only differ in **the behaviour they use**, and that behaviour should be interchangeable
+
+
+Template Method
+-------------------
+
+### Real World Example
+
+> Think of **making a hot drink**, tea or coffee. Both follow the exact same basic steps: boil water, brew, pour into a cup, add something to taste. What differs is only two of those steps. Tea gets steeped, coffee gets brewed through grounds. Tea gets lemon, coffee gets sugar and milk. The overall recipe never changes, only the specific details of a couple of steps within it.
+>
+> That is the Template Method pattern. A base class defines the fixed skeleton of an algorithm, and subclasses only fill in the steps that are actually allowed to vary.
+
+### Problems it solves
+
+- **What if every beverage repeated the entire recipe from scratch?** Boiling water and pouring into a cup would be duplicated in every single class. The template method keeps those steps in one place, written once.
+- **What if a subclass could reorder the steps, or skip one entirely?** That would let each beverage break the overall recipe. Because the algorithm's skeleton lives in the base class as a single method, the order and structure stay fixed.
+- **What if you wanted to add a new beverage?** Only the steps that differ, brewing and condiments, need to be written. Everything else is already handled by the base class.
+
+### In Simple Terms
+
+> Define the fixed skeleton of an algorithm in a base class, and let subclasses fill in only the steps that are actually allowed to differ.
+
+### Wikipedia describes it as:
+
+> *"In object-oriented programming, the template method is one of the behavioral design patterns identified by Gamma et al. in the book Design Patterns. The template method is a method in a superclass, usually an abstract superclass, and defines the skeleton of an operation in terms of a number of high-level steps."*
+>
+> **Source:** [Wikipedia - Template method pattern](https://en.wikipedia.org/wiki/Template_method_pattern)
+
+### Programming Example
+
+`Beverage` defines `Prepare()` as the template method — the fixed sequence of steps. `Tea` and `Coffee` only override `Brew()` and `AddCondiments()`, the two steps that are actually allowed to vary.
+
+```csharp
+// The abstract class, defines the skeleton of the algorithm
+public abstract class Beverage
+{
+    // The template method, the steps and their order never change
+    public void Prepare()
+    {
+        BoilWater();
+        Brew();
+        PourInCup();
+        AddCondiments();
+    }
+
+    private void BoilWater() => Console.WriteLine("Boiling water.");
+    private void PourInCup() => Console.WriteLine("Pouring into cup.");
+
+    // Steps left for subclasses to fill in
+    protected abstract void Brew();
+    protected abstract void AddCondiments();
+}
+```
+
+```csharp
+// A concrete class, fills in the steps specific to tea
+public class Tea : Beverage
+{
+    protected override void Brew() => Console.WriteLine("Steeping the tea bag.");
+    protected override void AddCondiments() => Console.WriteLine("Adding lemon.");
+}
+
+// Another concrete class, fills in the steps specific to coffee
+public class Coffee : Beverage
+{
+    protected override void Brew() => Console.WriteLine("Brewing the coffee grounds.");
+    protected override void AddCondiments() => Console.WriteLine("Adding sugar and milk.");
+}
+```
+
+Now let's see it in action:
+
+```csharp
+Beverage tea    = new Tea();
+Beverage coffee = new Coffee();
+
+tea.Prepare();
+Console.WriteLine();
+coffee.Prepare();
+```
+
+**Output:**
+```
+Boiling water.
+Steeping the tea bag.
+Pouring into cup.
+Adding lemon.
+
+Boiling water.
+Brewing the coffee grounds.
+Pouring into cup.
+Adding sugar and milk.
+```
+
+> Both drinks boiled water and poured into a cup in exactly the same way, because `Prepare()` in the base class handled that. Only brewing and condiments changed, because those were the steps each subclass was actually responsible for. That is the Template Method pattern.
+
+### When to use it
+
+- When several classes share **the same overall algorithm**, but differ in a few specific steps
+- When you want to **enforce a fixed sequence of steps**, while still letting subclasses customise parts of it
+- When you want to **avoid duplicating the parts of an algorithm that never change** across every subclass
+
+
+Visitor
+-------------------
+
+### Real World Example
+
+> Think of a **shopping cart with different kinds of items**, books, electronics, each taxed differently at checkout. You don't want to bake pricing logic into the `Book` and `Electronic` classes themselves, especially if you'll need other operations on them later too, like generating a shipping label or a warranty summary. Instead, each item just accepts a visitor and hands itself over. The visitor is the one that actually knows how to price a book differently from an electronic.
+>
+> That is the Visitor pattern. The operation lives outside the objects it acts on, and each object just lets the visitor know what it needs to know: what type of thing it actually is.
+
+### Problems it solves
+
+- **What if pricing logic was written directly inside `Book` and `Electronic`?** Every new operation, tax, shipping, warranty, would mean editing both classes again and again. The visitor keeps each new operation in its own self-contained class instead.
+- **What if you needed to add a new operation without touching the existing item classes?** Normally that means modifying every class the operation applies to. A new visitor is a new class; `Book` and `Electronic` never change.
+- **What if a generic loop had to guess the concrete type of each item?** That usually means a chain of type checks. `Accept()` calling `Visit(this)` lets the compiler pick the right overload automatically, without a single `if` or type check.
+
+### In Simple Terms
+
+> Move an operation out of the objects it acts on and into its own class. Each object just accepts a visitor and lets it know what concrete type it is.
+
+### Wikipedia describes it as:
+
+> *"The visitor design pattern is a way of separating an algorithm from an object structure on which it operates."*
+>
+> **Source:** [Wikipedia - Visitor pattern](https://en.wikipedia.org/wiki/Visitor_pattern)
+
+### Programming Example
+
+`Book` and `Electronic` both implement `IItem` and simply call `visitor.Visit(this)`. `PricingVisitor` implements `IVisitor` with an overload for each concrete type, so the right pricing logic runs automatically.
+
+```csharp
+// The element interface, every item in the cart implements this
+public interface IItem
+{
+    void Accept(IVisitor visitor);
+}
+```
+
+```csharp
+// Concrete elements, each accepts a visitor and hands itself over
+public class Book : IItem
+{
+    public string Title { get; }
+    public decimal Price { get; }
+
+    public Book(string title, decimal price)
+    {
+        Title = title;
+        Price = price;
+    }
+
+    public void Accept(IVisitor visitor) => visitor.Visit(this);
+}
+
+public class Electronic : IItem
+{
+    public string Name { get; }
+    public decimal Price { get; }
+
+    public Electronic(string name, decimal price)
+    {
+        Name  = name;
+        Price = price;
+    }
+
+    public void Accept(IVisitor visitor) => visitor.Visit(this);
+}
+```
+
+```csharp
+// The visitor interface, one Visit overload per concrete element
+public interface IVisitor
+{
+    void Visit(Book book);
+    void Visit(Electronic electronic);
+}
+```
+
+```csharp
+// A concrete visitor, adds a new operation without touching Book or Electronic
+public class PricingVisitor : IVisitor
+{
+    public decimal Total { get; private set; }
+
+    public void Visit(Book book)
+    {
+        Console.WriteLine($"Book: {book.Title} — ${book.Price:F2} (no tax).");
+        Total += book.Price;
+    }
+
+    public void Visit(Electronic electronic)
+    {
+        var priceWithTax = electronic.Price * 1.15m;
+        Console.WriteLine($"Electronic: {electronic.Name} — ${priceWithTax:F2} (with 15% tax).");
+        Total += priceWithTax;
+    }
+}
+```
+
+Now let's see it in action:
+
+```csharp
+var cart = new List<IItem>
+{
+    new Book("Design Patterns", 45.00m),
+    new Electronic("Headphones", 120.00m)
+};
+
+var pricingVisitor = new PricingVisitor();
+
+foreach (var item in cart)
+{
+    item.Accept(pricingVisitor);
+}
+
+Console.WriteLine($"Total: ${pricingVisitor.Total:F2}");
+```
+
+**Output:**
+```
+Book: Design Patterns — $45.00 (no tax).
+Electronic: Headphones — $138.00 (with 15% tax).
+Total: $183.00
+```
+
+> Neither `Book` nor `Electronic` contained a single line of pricing logic. Each one only knew how to `Accept()` a visitor. `PricingVisitor` was the one that actually decided how each type gets priced. That is the Visitor pattern — the operation lives outside the object structure, not inside it.
+
+### When to use it
+
+- When you need to perform **operations across a group of unrelated classes**, without polluting each class with that logic
+- When you want to **add new operations often**, but the object structure itself rarely changes
+- When you'd otherwise need **type checks or casting** to figure out what to do with each object in a collection
+
 
